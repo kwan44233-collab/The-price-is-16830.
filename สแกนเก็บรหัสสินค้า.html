@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>สแกนเก็บรหัสสินค้า</title>
+<meta name="claude:search" content="แอปสแกนบาร์โค้ดด้วยกล้องแล้วแปลงเป็นรหัสสินค้า 9 หลักจากไฟล์ฐานข้อมูลที่อัปโหลด ต่อกันด้วยเครื่องหมาย | และคัดลอกได้ Barcode to product code scanner.">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef1f0;--card:#fff;--ink:#16211f;--mute:#5a6a66;--line:#cfd8d5;--go:#0b6e5c;--on:#fff;--tag:#ffd84a;--tagink:#211b00;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101514;--card:#1a2220;--ink:#e8efed;--mute:#9db0ab;--line:#34423f;--go:#3fbfa3;--on:#04201a;--bad:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101514;--card:#1a2220;--ink:#e8efed;--mute:#9db0ab;--line:#34423f;--go:#3fbfa3;--on:#04201a;--bad:#ff8a80}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Anuphan,sans-serif}
+main{max-width:520px;margin:auto;padding:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+h1{font-size:1.3rem;margin:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+button,.btn{font:600 1rem Anuphan,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px;text-align:center;cursor:pointer}
+.main{background:var(--go);border-color:var(--go);color:var(--on)}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+input,select,textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[type=file]{display:none}
+textarea{min-height:110px;font-size:1.05rem;word-break:break-all}
+#tag{background:var(--tag);color:var(--tagink);border-radius:10px;padding:10px;text-align:center}
+#code{font-size:2.2rem;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute);font-size:.9rem}.bad{color:var(--bad)}
+#reader{border-radius:10px;overflow:hidden}
+#sug{display:grid;gap:6px;max-height:320px;overflow-y:auto}#sug:empty{display:none}#sug button{text-align:left;font-weight:400;overflow-wrap:anywhere}
+#name{white-space:pre-line}
+#still{position:absolute;left:-9999px;width:300px}
+/* ธีมอาร์เคดยุค 90 */
+:root:root:root{color-scheme:dark;--bg:#4a4d52;--card:#63676e;--ink:#fff;--mute:#e4e6e9;--line:#c9ccd1;--go:#ffd23f;--on:#1c1c1c;--tag:#17181a;--tagink:#7dff5a;--bad:#ffb02e}
+body{font-family:'Chakra Petch',sans-serif;background:var(--bg) repeating-linear-gradient(0deg,transparent 0 3px,#0003 3px 4px)}
+h1{text-align:center;font-size:1.5rem;color:#ffe14a;text-shadow:3px 3px 0 #000;padding:6px 0}
+section{border:4px solid var(--line);border-radius:0;box-shadow:6px 6px 0 #000}
+button,.btn,input,select,textarea{font-family:'Chakra Petch',sans-serif}
+button,.btn{border:3px solid var(--line);border-radius:0;box-shadow:4px 4px 0 #000}
+button:active,.btn:active{transform:translate(4px,4px);box-shadow:none}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe14a;outline-offset:2px}
+.main{border-color:#fff3b0}
+input,select,textarea{border:3px solid var(--line);border-radius:0;background:#2b2d31}
+#tag{border:4px solid #7dff5a;border-radius:0;box-shadow:inset 0 0 18px #7dff5a55}
+#code{font-family:'Press Start 2P',monospace;font-size:clamp(1.1rem,6.5vw,1.8rem);letter-spacing:0;line-height:2}
+#count{color:#ffe14a;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>👾 สแกนเก็บรหัสสินค้า 🕹️</h1>
+
+<section>
+<label class="btn">อัปโหลดฐานข้อมูล (Excel / CSV)<input type="file" id="db" accept=".xlsx,.xls,.csv"></label>
+<div class="mute" id="dbInfo">คอลัมน์ A = รหัสสินค้า, คอลัมน์ D = บาร์โค้ด</div>
+</section>
+
+<section>
+<div id="tag"><div id="code">---------</div><div id="name">ยังไม่ได้สแกน</div></div>
+<div id="msg" class="mute" role="status"></div>
+<div id="reader"></div>
+<div class="row"><button class="main" id="start">เปิดกล้อง</button><button id="stop" hidden>ปิดกล้อง</button></div>
+<select id="cams" hidden aria-label="เลือกกล้อง"></select>
+<label class="btn">ถ่ายรูปบาร์โค้ด (ใช้เมื่อกล้องสดไม่ทำงาน)<input type="file" id="photo" accept="image/*" capture="environment"></label>
+<form class="row" id="manual"><input id="bar" type="search" placeholder="ค้นหารหัส ชื่อ หรือบาร์โค้ด" aria-label="ค้นหาสินค้า" autocomplete="off"><button style="flex:0 0 84px">เพิ่ม</button></form>
+<div id="sug"></div>
+</section>
+
+<section>
+<div id="count" class="mute">บันทึกแล้ว 0 รายการ</div>
+<textarea id="out" readonly aria-label="รหัสที่บันทึก"></textarea>
+<button class="main" id="copy">คัดลอกทั้งหมด</button>
+<div class="row"><button id="undo">ลบรายการล่าสุด</button><button id="clear">ล้างทั้งหมด</button></div>
+</section>
+</main>
+<div id="still"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+let map=load('pc-map',{}),list=load('pc-list',[]),scanner,running=false,busy=false,last='',seen=0;
+
+const key=v=>String(v??'').replace(/[\s']/g,'').replace(/\.0+$/,'').replace(/^0+/,'');
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':'mute'};
+const baht=p=>p===undefined||p===''?'ไม่มีราคา':'ราคาขาย '+(typeof p==='number'?p.toLocaleString('th-TH',{maximumFractionDigits:2}):p)+' บาท';
+function render(){
+  $('out').value=list.join('|');
+  $('count').textContent='บันทึกแล้ว '+list.length+' รายการ';
+  const n=Object.keys(map).length;
+  if(n)$('dbInfo').textContent='ฐานข้อมูลพร้อมใช้ '+n.toLocaleString()+' บาร์โค้ด';
+}
+function beep(f){try{const a=beep.a||=new AudioContext(),o=a.createOscillator();o.type='square';o.frequency.value=f;if(f>500)o.frequency.setValueAtTime(f*1.34,a.currentTime+.06);o.connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch{}}
+function add(barcode){
+  if(!Object.keys(map).length)return say('อัปโหลดฐานข้อมูลก่อนครับ',true);
+  const hit=map[key(barcode)];
+  if(!hit){$('code').textContent='ไม่พบ';$('name').textContent=barcode;beep(220);return say('ไม่พบบาร์โค้ดนี้ในฐานข้อมูล จึงยังไม่บันทึก',true)}
+  list.push(hit[0]);const ok=save('pc-list',list);render();
+  $('code').textContent=hit[0];$('name').textContent=(hit[1]||barcode)+'\n'+baht(hit[2]);
+  beep(1200);navigator.vibrate?.(80);
+  say(ok?'บันทึกแล้ว':'บันทึกแล้ว แต่เครื่องจำข้อมูลไม่ได้ ให้คัดลอกก่อนปิดหน้า',!ok);
+}
+
+$('db').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const data=await f.arrayBuffer();
+    const wb=/\.csv$/i.test(f.name)?XLSX.read(new TextDecoder().decode(data),{type:'string',raw:true}):XLSX.read(data);
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,range:'A1:'+XLSX.utils.encode_cell({c:5,r:XLSX.utils.decode_range(wb.Sheets[wb.SheetNames[0]]['!ref']).e.r})});
+    const next={};
+    for(const r of rows){
+      const code=String(r[0]??'').trim(),bar=key(r[3]);
+      if(!/^\d{1,9}$/.test(code)||!/^\d+$/.test(bar))continue;
+      next[bar]=[code.padStart(9,'0'),String(r[1]??''),r[5]??''];
+    }
+    if(!Object.keys(next).length)throw 0;
+    map=next;render();
+    say(save('pc-map',map)?'โหลดฐานข้อมูลแล้ว':'โหลดแล้ว แต่ไฟล์ใหญ่เกินกว่าจะจำไว้ ครั้งหน้าต้องอัปโหลดใหม่');
+  }catch{say('อ่านไฟล์ไม่ได้ ตรวจว่าชีตแรกมีรหัสในคอลัมน์ A และบาร์โค้ดในคอลัมน์ D',true)}
+  e.target.value='';
+};
+
+function onScan(text){
+  const now=Date.now();
+  // บาร์โค้ดเดิมต้องหลุดจากกล้องก่อน จึงนับซ้ำ
+  if(text===last&&now-seen<1500){seen=now;return}
+  last=text;seen=now;add(text);
+}
+async function stop(){
+  if(running){try{await scanner.stop();scanner.clear()}catch{}running=false}
+  $('stop').hidden=true;$('start').hidden=false;
+}
+async function start(cam){
+  if(busy)return;busy=true;
+  await stop();say('กำลังเปิดกล้อง…');
+  try{
+    scanner||=new Html5Qrcode('reader',{useBarCodeDetectorIfSupported:true,verbose:false});
+    await scanner.start(cam||{facingMode:'environment'},{fps:10,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(h*.4)})},onScan,()=>{});
+    running=true;$('start').hidden=true;$('stop').hidden=false;say('เล็งบาร์โค้ดให้อยู่ในกรอบ');
+    const cams=await Html5Qrcode.getCameras();
+    if(cams.length>1){
+      $('cams').replaceChildren(new Option('เลือกกล้อง (ถ้าภาพดำหรือไม่ชัด)',''),...cams.map((c,i)=>new Option(c.label||'กล้อง '+(i+1),c.id)));
+      $('cams').value=cam||'';$('cams').hidden=false;
+    }
+  }catch{say('เปิดกล้องไม่ได้ ให้เปิดลิงก์ใน Chrome และอนุญาตกล้อง หรือใช้ปุ่มถ่ายรูปบาร์โค้ด',true)}
+  busy=false;
+}
+$('start').onclick=()=>start();
+$('stop').onclick=stop;
+$('cams').onchange=e=>e.target.value&&start(e.target.value);
+document.addEventListener('visibilitychange',()=>document.hidden&&stop());
+
+$('photo').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{add(await new Html5Qrcode('still').scanFile(f,false))}
+  catch{say('อ่านบาร์โค้ดจากรูปไม่ได้ ลองถ่ายให้ใกล้และชัดขึ้น',true)}
+  e.target.value='';
+};
+function find(v){
+  const words=v.toLowerCase().split(/\s+/).filter(Boolean),out=[];
+  if(!words.length)return out;
+  for(const [bar,[code,name,price]] of Object.entries(map)){
+    const text=(code+' '+name+' '+bar).toLowerCase(),k=key(v);
+    if(words.every(w=>text.includes(w))||(/^\d+$/.test(k)&&bar.includes(k))){out.push([bar,code,name,price]);if(out.length===20)break}
+  }
+  return out;
+}
+function pick(bar){add(bar);$('bar').value='';$('sug').replaceChildren()}
+$('bar').oninput=()=>{
+  const v=$('bar').value.trim(),hits=find(v);
+  $('sug').replaceChildren(...hits.map(([bar,code,name,price])=>{
+    const b=document.createElement('button'),s=document.createElement('strong'),d=document.createElement('div');
+    b.type='button';s.textContent=code+' '+name;d.textContent=baht(price)+' | บาร์โค้ด '+bar;d.className='mute';
+    b.append(s,d);b.onclick=()=>pick(bar);return b;
+  }));
+  if(v&&!hits.length)$('sug').textContent=Object.keys(map).length?'ไม่พบสินค้าที่ตรงกัน':'อัปโหลดฐานข้อมูลก่อนครับ';
+};
+$('manual').onsubmit=e=>{
+  e.preventDefault();const v=$('bar').value.trim();if(!v)return;
+  if(map[key(v)])return pick(v);
+  const hits=find(v);
+  if(hits.length===1)return pick(hits[0][0]);
+  if(hits.length)return say('เลือกสินค้าจากรายการด้านล่าง');
+  add(v);
+};
+$('copy').onclick=async()=>{
+  if(!list.length)return say('ยังไม่มีรหัสให้คัดลอก',true);
+  try{await navigator.clipboard.writeText($('out').value);say('คัดลอกแล้ว')}
+  catch{$('out').select();document.execCommand('copy')?say('คัดลอกแล้ว'):say('กดค้างที่ข้อความแล้วเลือกคัดลอก',true)}
+};
+$('undo').onclick=()=>{if(!list.length)return;const c=list.pop();save('pc-list',list);render();say('ลบ '+c+' แล้ว')};
+let armed=0;
+$('clear').onclick=()=>{
+  if(Date.now()-armed>3000){armed=Date.now();return say('กด "ล้างทั้งหมด" อีกครั้งเพื่อยืนยัน',true)}
+  armed=0;list=[];save('pc-list',list);render();say('ล้างรายการแล้ว');
+};
+render();
+</script>
+</body>
+</html>
